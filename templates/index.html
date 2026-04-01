@@ -1,0 +1,1499 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tokenix - Compiler Frontend Visualizer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #0f0f1a;
+        --panel: #17172a;
+        --panel-2: #1f1f36;
+        --border: rgba(124, 58, 237, 0.35);
+        --glow: rgba(124, 58, 237, 0.18);
+        --accent: #7c3aed;
+        --accent-2: #06b6d4;
+        --text: #e7e7f3;
+        --muted: #9da0ba;
+        --ok: #22c55e;
+        --fail: #ef4444;
+        --warn: #facc15;
+        --operator: #f59e0b;
+        --delimiter: #9ca3af;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        min-height: 100vh;
+        font-family: Inter, sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(
+            circle at 15% 10%,
+            rgba(124, 58, 237, 0.16),
+            transparent 35%
+          ),
+          radial-gradient(
+            circle at 90% 85%,
+            rgba(6, 182, 212, 0.14),
+            transparent 35%
+          ),
+          var(--bg);
+        padding: 24px;
+      }
+
+      .app-shell {
+        max-width: 1280px;
+        margin: 0 auto;
+        background: linear-gradient(
+          160deg,
+          rgba(255, 255, 255, 0.02),
+          rgba(255, 255, 255, 0.01)
+        );
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 0 40px var(--glow);
+      }
+
+      .topbar {
+        padding: 16px 18px;
+        background: rgba(255, 255, 255, 0.02);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        position: relative;
+        z-index: 6;
+        overflow: visible;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+      }
+
+      .brand-badge {
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        background: linear-gradient(160deg, var(--accent), #4f46e5);
+        box-shadow: 0 0 16px rgba(124, 58, 237, 0.5);
+      }
+
+      .brand small {
+        color: var(--muted);
+        letter-spacing: normal;
+        font-weight: 500;
+        margin-left: 6px;
+      }
+
+      .step-tabs {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .step-tab-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .step-sep {
+        color: var(--muted);
+      }
+
+      .step-tab {
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: var(--muted);
+        background: rgba(255, 255, 255, 0.02);
+        border-radius: 999px;
+        padding: 7px 12px;
+        font-size: 0.9rem;
+        cursor: pointer;
+        transition: 0.2s ease;
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .step-tab:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .step-tab.locked {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
+      .step-tab.active {
+        color: #ffffff;
+        border-color: rgba(124, 58, 237, 0.8);
+        background: rgba(124, 58, 237, 0.25);
+        box-shadow: inset 0 0 0 1px rgba(124, 58, 237, 0.35);
+      }
+
+      .help-icon {
+        width: 17px;
+        height: 17px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.4);
+        font-size: 0.72rem;
+        display: inline-grid;
+        place-items: center;
+        color: #d7d8eb;
+        position: relative;
+      }
+
+      .help-icon::after {
+        content: attr(data-tip);
+        position: absolute;
+        width: min(240px, calc(100vw - 48px));
+        left: 50%;
+        transform: translateX(-50%);
+        top: calc(100% + 10px);
+        bottom: auto;
+        background: #0d1020;
+        border: 1px solid rgba(124, 58, 237, 0.5);
+        border-radius: 10px;
+        padding: 8px 10px;
+        font-size: 0.75rem;
+        line-height: 1.35;
+        color: #eff0ff;
+        opacity: 0;
+        pointer-events: none;
+        transition: 0.2s ease;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+        white-space: normal;
+        z-index: 24;
+      }
+
+      .help-icon:hover::after {
+        opacity: 1;
+      }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        min-height: 560px;
+      }
+
+      .panel {
+        padding: 18px;
+      }
+
+      .editor-panel {
+        border-right: 1px solid rgba(255, 255, 255, 0.08);
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.02),
+          transparent 35%
+        );
+      }
+
+      .panel-title {
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+        color: var(--muted);
+        margin-bottom: 12px;
+      }
+
+      .editor-shell {
+        border: 1px solid rgba(6, 182, 212, 0.35);
+        border-radius: 12px;
+        height: 100%;
+        min-height: 470px;
+        display: grid;
+        grid-template-columns: 58px 1fr;
+        overflow: hidden;
+        background: #0b1220;
+        box-shadow:
+          inset 0 0 0 1px rgba(124, 58, 237, 0.2),
+          0 0 30px rgba(6, 182, 212, 0.08);
+      }
+
+      .line-numbers {
+        padding: 14px 8px;
+        background: rgba(255, 255, 255, 0.02);
+        border-right: 1px solid rgba(255, 255, 255, 0.07);
+        color: #6f7396;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 0.86rem;
+        text-align: right;
+        user-select: none;
+        overflow: hidden;
+        line-height: 1.45;
+      }
+
+      .editor-stack {
+        position: relative;
+        height: 100%;
+        overflow: hidden;
+      }
+
+      .highlight-layer,
+      .code-input {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        padding: 14px;
+        border: none;
+        outline: none;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 0.94rem;
+        line-height: 1.45;
+        white-space: pre;
+        overflow: auto;
+      }
+
+      .highlight-layer {
+        color: #cdd3ef;
+        pointer-events: none;
+      }
+
+      .highlight-layer .kw {
+        color: #c084fc;
+        font-weight: 600;
+      }
+
+      .code-input {
+        background: transparent;
+        color: transparent;
+        caret-color: #ffffff;
+        resize: none;
+      }
+
+      .output-panel {
+        background: linear-gradient(
+          180deg,
+          rgba(124, 58, 237, 0.08),
+          transparent 30%
+        );
+      }
+
+      .output-body {
+        height: calc(100% - 30px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 12px;
+        background: rgba(12, 15, 28, 0.76);
+        padding: 12px;
+        overflow: auto;
+      }
+
+      .placeholder {
+        color: var(--muted);
+        min-height: 280px;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        padding: 14px;
+      }
+
+      .error-banner {
+        border: 1px solid rgba(239, 68, 68, 0.55);
+        background: rgba(127, 29, 29, 0.22);
+        color: #fecaca;
+        border-radius: 10px;
+        padding: 12px;
+        margin-bottom: 14px;
+        animation: fade-in 0.28s ease;
+      }
+
+      .loading-wrap {
+        min-height: 260px;
+        display: grid;
+        place-items: center;
+        gap: 12px;
+        color: #cfd2f0;
+      }
+
+      .spinner {
+        width: 46px;
+        height: 46px;
+        border: 3px solid rgba(255, 255, 255, 0.2);
+        border-top-color: var(--accent-2);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+
+      .token-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 0.88rem;
+      }
+
+      .token-table th,
+      .token-table td {
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        text-align: left;
+        padding: 8px 10px;
+      }
+
+      .token-table th {
+        color: #d8d9ec;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        background: rgba(255, 255, 255, 0.02);
+      }
+
+      .token-row {
+        opacity: 0;
+        transform: translateY(6px);
+        animation: fade-up 0.35s ease forwards;
+      }
+
+      .badge {
+        display: inline-block;
+        border-radius: 999px;
+        padding: 4px 8px;
+        font-size: 0.75rem;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .type-keyword {
+        background: rgba(124, 58, 237, 0.3);
+        color: #e9d5ff;
+      }
+
+      .type-identifier {
+        background: rgba(6, 182, 212, 0.25);
+        color: #cffafe;
+      }
+
+      .type-number {
+        background: rgba(34, 197, 94, 0.24);
+        color: #dcfce7;
+      }
+
+      .type-operator {
+        background: rgba(245, 158, 11, 0.24);
+        color: #fde68a;
+      }
+
+      .type-delimiter {
+        background: rgba(148, 163, 184, 0.25);
+        color: #e2e8f0;
+      }
+
+      .type-unknown {
+        background: rgba(239, 68, 68, 0.22);
+        color: #fecaca;
+      }
+
+      .tree-tip {
+        color: var(--muted);
+        font-size: 0.88rem;
+      }
+
+      .tree-header {
+        margin-bottom: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .tree-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .tree-action-btn {
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.05);
+        color: #e8e9f8;
+        border-radius: 8px;
+        padding: 4px 8px;
+        font-size: 0.8rem;
+        cursor: pointer;
+      }
+
+      .tree-action-btn:hover {
+        border-color: rgba(124, 58, 237, 0.7);
+      }
+
+      .tree-zoom-label {
+        color: var(--muted);
+        min-width: 52px;
+        text-align: center;
+        font-size: 0.8rem;
+      }
+
+      .tree-zoom-slider {
+        width: 124px;
+        accent-color: var(--accent-2);
+      }
+
+      .tree-stage {
+        display: grid;
+        gap: 8px;
+      }
+
+      .tree-main-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 34px;
+        gap: 8px;
+        align-items: stretch;
+      }
+
+      .tree-vslider-wrap {
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.03);
+        display: grid;
+        place-items: center;
+        padding: 8px 0;
+      }
+
+      .tree-hslider-wrap {
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.03);
+        padding: 4px 10px;
+      }
+
+      .tree-slider {
+        width: 100%;
+        accent-color: var(--accent);
+      }
+
+      .tree-slider-vertical {
+        width: 160px;
+        transform: rotate(-90deg);
+      }
+
+      .tree-scroll {
+        overflow: auto;
+        padding-bottom: 0;
+        scrollbar-width: thin;
+      }
+
+      .tree-canvas-wrap {
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(12, 16, 32, 0.68);
+        border-radius: 12px;
+        padding: 8px;
+        min-height: 380px;
+        max-height: 540px;
+        cursor: grab;
+        user-select: none;
+      }
+
+      .tree-canvas-wrap.dragging {
+        cursor: grabbing;
+      }
+
+      .tree-svg {
+        display: block;
+        overflow: visible;
+      }
+
+      .tree-link {
+        stroke: rgba(210, 216, 255, 0.5);
+        stroke-width: 1.5;
+        fill: none;
+      }
+
+      .svg-tree-node {
+        cursor: pointer;
+      }
+
+      .svg-tree-node rect {
+        rx: 12;
+        ry: 12;
+        stroke-width: 1.3;
+        transition: 0.2s ease;
+      }
+
+      .svg-tree-node text {
+        fill: #edf0ff;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 12px;
+        pointer-events: none;
+      }
+
+      .svg-tree-node.root rect {
+        fill: rgba(124, 58, 237, 0.32);
+        stroke: rgba(124, 58, 237, 0.9);
+      }
+
+      .svg-tree-node.mid rect {
+        fill: rgba(6, 182, 212, 0.2);
+        stroke: rgba(6, 182, 212, 0.65);
+      }
+
+      .svg-tree-node.leaf rect {
+        fill: rgba(255, 255, 255, 0.06);
+        stroke: rgba(255, 255, 255, 0.28);
+      }
+
+      .svg-tree-node.selected rect {
+        stroke: rgba(250, 204, 21, 0.95);
+        stroke-width: 2.1;
+      }
+
+      .semantic-summary {
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin-bottom: 12px;
+        font-size: 0.92rem;
+      }
+
+      .symbol-table-wrap {
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 10px;
+        overflow: auto;
+        background: rgba(255, 255, 255, 0.02);
+      }
+
+      .symbol-table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 700px;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 0.84rem;
+      }
+
+      .symbol-table th,
+      .symbol-table td {
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        padding: 9px 10px;
+        text-align: left;
+      }
+
+      .symbol-table th {
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        font-size: 0.75rem;
+        color: #d4d7ef;
+        background: rgba(124, 58, 237, 0.14);
+      }
+
+      .symbol-row {
+        opacity: 0;
+        transform: translateY(7px);
+        animation: fade-up 0.35s ease forwards;
+      }
+
+      .symbol-pill {
+        display: inline-block;
+        border: 1px solid rgba(6, 182, 212, 0.35);
+        border-radius: 999px;
+        padding: 2px 8px;
+        color: #a5f3fc;
+        background: rgba(6, 182, 212, 0.14);
+      }
+
+      .symbol-pill.init-no {
+        border-color: rgba(245, 158, 11, 0.5);
+        color: #fde68a;
+        background: rgba(245, 158, 11, 0.14);
+      }
+
+      .symbol-pill.init-yes {
+        border-color: rgba(34, 197, 94, 0.5);
+        color: #bbf7d0;
+        background: rgba(34, 197, 94, 0.14);
+      }
+
+      .footer {
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        padding: 14px 18px;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        align-items: center;
+        background: rgba(255, 255, 255, 0.02);
+      }
+
+      .btn-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .btn {
+        border: none;
+        border-radius: 10px;
+        padding: 9px 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: 0.2s ease;
+      }
+
+      .btn.primary {
+        background: linear-gradient(120deg, var(--accent), #6366f1);
+        color: #fff;
+        box-shadow: 0 8px 24px rgba(124, 58, 237, 0.32);
+      }
+
+      .btn.ghost {
+        background: rgba(255, 255, 255, 0.06);
+        color: #e7e8f7;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+      }
+
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        box-shadow: none;
+      }
+
+      .step-indicator {
+        color: var(--muted);
+        min-width: 76px;
+        text-align: center;
+        font-size: 0.92rem;
+      }
+
+      .toast {
+        position: fixed;
+        right: 24px;
+        top: 24px;
+        background: rgba(127, 29, 29, 0.9);
+        border: 1px solid rgba(239, 68, 68, 0.65);
+        color: #fee2e2;
+        padding: 10px 14px;
+        border-radius: 10px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+        opacity: 0;
+        transform: translateY(-8px);
+        pointer-events: none;
+        transition: 0.2s ease;
+        z-index: 10;
+      }
+
+      .toast.show {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @keyframes fade-up {
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes fade-in {
+        from {
+          opacity: 0;
+          transform: translateY(5px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @media (max-width: 980px) {
+        body {
+          padding: 12px;
+        }
+
+        .workspace {
+          grid-template-columns: 1fr;
+        }
+
+        .editor-panel {
+          border-right: none;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .editor-shell {
+          min-height: 330px;
+        }
+
+        .output-body {
+          min-height: 300px;
+        }
+
+        .help-icon::after {
+          left: auto;
+          right: 0;
+          transform: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-badge">TK</div>
+          <div>
+            TOKENIX
+            <small>Lexical, Syntax, and Semantic Analysis Tool</small>
+          </div>
+        </div>
+        <nav class="step-tabs" id="stepTabs"></nav>
+      </header>
+
+      <main class="workspace">
+        <section class="panel editor-panel">
+          <h2 class="panel-title">Code Editor</h2>
+          <div class="editor-shell">
+            <div class="line-numbers" id="lineNumbers">1</div>
+            <div class="editor-stack">
+              <pre id="highlightLayer" class="highlight-layer"></pre>
+              <textarea
+                id="codeInput"
+                class="code-input"
+                spellcheck="false"
+              ></textarea>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel output-panel">
+          <h2 class="panel-title">Analysis Output</h2>
+          <div id="outputBody" class="output-body">
+            <div class="placeholder">
+              Click Analyze to run all compiler frontend stages.
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <div class="btn-group">
+          <button id="analyzeBtn" class="btn primary">Analyze</button>
+        </div>
+        <div class="btn-group">
+          <button id="prevBtn" class="btn ghost" disabled>&larr; Prev</button>
+          <span id="stepIndicator" class="step-indicator">1/3</span>
+          <button id="nextBtn" class="btn ghost" disabled>Next &rarr;</button>
+        </div>
+      </footer>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+      const STEP_CONFIG = [
+        {
+          id: 1,
+          title: "Lexical",
+          tip: "Lexical analysis breaks source code into a stream of classified tokens.",
+        },
+        {
+          id: 2,
+          title: "Syntax",
+          tip: "Syntax analysis checks grammar rules and builds a hierarchical parse tree.",
+        },
+        {
+          id: 3,
+          title: "Semantic",
+          tip: "Semantic analysis validates meaning such as declarations, types, and risky operations.",
+        },
+      ];
+
+      const DEFAULT_CODE = [
+        "int x;",
+        "int y;",
+        "float result;",
+        "x = 10;",
+        "y = 0;",
+        "result = x + y;",
+        "if (x > y) {",
+        "    result = x - y;",
+        "} else {",
+        "    result = y - x;",
+        "}",
+      ].join("\n");
+
+      const codeInput = document.getElementById("codeInput");
+      const highlightLayer = document.getElementById("highlightLayer");
+      const lineNumbers = document.getElementById("lineNumbers");
+      const outputBody = document.getElementById("outputBody");
+      const analyzeBtn = document.getElementById("analyzeBtn");
+      const prevBtn = document.getElementById("prevBtn");
+      const nextBtn = document.getElementById("nextBtn");
+      const stepTabs = document.getElementById("stepTabs");
+      const stepIndicator = document.getElementById("stepIndicator");
+      const toast = document.getElementById("toast");
+
+      let analysisData = null;
+      let analysisReady = false;
+      let isLoading = false;
+      let currentStep = 1;
+
+      function escapeHtml(text) {
+        return text
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
+      function updateLineNumbers() {
+        const lineCount = Math.max(1, codeInput.value.split("\n").length);
+        lineNumbers.innerHTML = Array.from(
+          { length: lineCount },
+          (_, i) => i + 1,
+        ).join("<br>");
+      }
+
+      function updateHighlight() {
+        const escaped = escapeHtml(codeInput.value || "");
+        const highlighted = escaped.replace(
+          /\b(int|float|if|else|return)\b/g,
+          '<span class="kw">$1</span>',
+        );
+        highlightLayer.innerHTML = highlighted + "\n";
+      }
+
+      function syncEditor() {
+        updateLineNumbers();
+        updateHighlight();
+      }
+
+      function syncScroll() {
+        highlightLayer.scrollTop = codeInput.scrollTop;
+        highlightLayer.scrollLeft = codeInput.scrollLeft;
+        lineNumbers.scrollTop = codeInput.scrollTop;
+      }
+
+      function showToast(message) {
+        toast.textContent = message;
+        toast.classList.add("show");
+        setTimeout(() => {
+          toast.classList.remove("show");
+        }, 4200);
+      }
+
+      function buildStepTabs() {
+        stepTabs.innerHTML = "";
+        STEP_CONFIG.forEach((step, index) => {
+          const wrapper = document.createElement("div");
+          wrapper.className = "step-tab-wrap";
+
+          const tab = document.createElement("button");
+          tab.className = "step-tab";
+          if (!analysisReady) {
+            tab.classList.add("locked");
+            tab.setAttribute("aria-disabled", "true");
+          }
+          if (analysisReady && currentStep === step.id) {
+            tab.classList.add("active");
+          }
+          tab.innerHTML = `${step.id}. ${step.title} <span class="help-icon" data-tip="${step.tip}" title="${step.tip}">?</span>`;
+          tab.addEventListener("click", () => {
+            if (!analysisReady) {
+              return;
+            }
+            currentStep = step.id;
+            renderOutput();
+            updateControls();
+            buildStepTabs();
+          });
+
+          wrapper.appendChild(tab);
+
+          if (index < STEP_CONFIG.length - 1) {
+            const sep = document.createElement("span");
+            sep.className = "step-sep";
+            sep.textContent = "->";
+            wrapper.appendChild(sep);
+          }
+
+          stepTabs.appendChild(wrapper);
+        });
+      }
+
+      function updateControls() {
+        stepIndicator.textContent = `${currentStep}/3`;
+        prevBtn.disabled = !analysisReady || currentStep === 1;
+        nextBtn.disabled = !analysisReady || currentStep === 3;
+      }
+
+      function tokenBadgeClass(tokenType) {
+        const value = String(tokenType || "").toLowerCase();
+        return `type-${value}`;
+      }
+
+      function renderLexical() {
+        const tokens = (analysisData && analysisData.lexical) || [];
+        if (!tokens.length) {
+          outputBody.innerHTML =
+            '<div class="placeholder">No tokens found for the provided input.</div>';
+          return;
+        }
+
+        const rows = tokens
+          .map((entry, index) => {
+            const delay = index * 40;
+            return `
+                        <tr class="token-row" style="animation-delay:${delay}ms">
+                            <td>${index + 1}</td>
+                            <td>${entry.token}</td>
+                            <td><span class="badge ${tokenBadgeClass(entry.type)}">${entry.type}</span></td>
+                            <td>${entry.line}</td>
+                        </tr>
+                    `;
+          })
+          .join("");
+
+        outputBody.innerHTML = `
+                <table class="token-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Token</th>
+                            <th>Type</th>
+                            <th>Line</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            `;
+      }
+
+      function normalizeNodeLabel(name) {
+        return String(name || "").replace(":", ": ");
+      }
+
+      function layoutParseTree(tree) {
+        const horizontalGap = 132;
+        const verticalGap = 88;
+        const boxWidth = 126;
+        const boxHeight = 40;
+        const marginX = 70;
+        const marginY = 30;
+        const nodes = [];
+        const links = [];
+        let cursor = 0;
+        let maxDepth = 0;
+        let idCounter = 0;
+
+        function walk(node, depth, parentId = null) {
+          maxDepth = Math.max(maxDepth, depth);
+          const children = Array.isArray(node.children) ? node.children : [];
+          const currentId = idCounter;
+          idCounter += 1;
+
+          let xCenter;
+          if (!children.length) {
+            xCenter = marginX + cursor * horizontalGap;
+            cursor += 1;
+          } else {
+            const childCenters = children.map((child) =>
+              walk(child, depth + 1, currentId),
+            );
+            xCenter =
+              childCenters.reduce((sum, value) => sum + value, 0) /
+              childCenters.length;
+          }
+
+          const yCenter = marginY + depth * verticalGap;
+          nodes.push({
+            id: currentId,
+            label: normalizeNodeLabel(node.name),
+            depth,
+            isRoot: depth === 0,
+            hasChildren: children.length > 0,
+            x: xCenter,
+            y: yCenter,
+            width: boxWidth,
+            height: boxHeight,
+          });
+
+          if (parentId !== null) {
+            links.push({ parentId, childId: currentId });
+          }
+
+          return xCenter;
+        }
+
+        walk(tree, 0, null);
+
+        const width = Math.max(
+          680,
+          marginX * 2 + Math.max(1, cursor - 1) * horizontalGap + boxWidth,
+        );
+        const height = Math.max(
+          320,
+          marginY * 2 + maxDepth * verticalGap + boxHeight + 20,
+        );
+
+        const rootNode = nodes.find((item) => item.isRoot) || nodes[0];
+        return {
+          nodes,
+          links,
+          width,
+          height,
+          rootX: rootNode ? rootNode.x : width / 2,
+        };
+      }
+
+      function renderSvgParseTree(tree) {
+        const { nodes, links, width, height, rootX } = layoutParseTree(tree);
+        const nodeMap = new Map(nodes.map((item) => [item.id, item]));
+
+        const svgNS = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("class", "tree-svg");
+        svg.setAttribute("id", "parseTreeSvg");
+        svg.setAttribute("width", String(width));
+        svg.setAttribute("height", String(height));
+        svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+
+        links.forEach((link) => {
+          const parent = nodeMap.get(link.parentId);
+          const child = nodeMap.get(link.childId);
+          if (!parent || !child) {
+            return;
+          }
+
+          const edge = document.createElementNS(svgNS, "path");
+          const parentX = parent.x;
+          const parentY = parent.y + parent.height / 2;
+          const childX = child.x;
+          const childY = child.y - child.height / 2;
+          const controlY1 = parentY + 26;
+          const controlY2 = childY - 26;
+
+          edge.setAttribute("class", "tree-link");
+          edge.setAttribute(
+            "d",
+            `M ${parentX} ${parentY} C ${parentX} ${controlY1}, ${childX} ${controlY2}, ${childX} ${childY}`,
+          );
+          svg.appendChild(edge);
+        });
+
+        nodes.forEach((node) => {
+          const group = document.createElementNS(svgNS, "g");
+          let cls = "svg-tree-node ";
+          if (node.isRoot) {
+            cls += "root";
+          } else if (node.hasChildren) {
+            cls += "mid";
+          } else {
+            cls += "leaf";
+          }
+          group.setAttribute("class", cls);
+          group.setAttribute(
+            "transform",
+            `translate(${node.x - node.width / 2} ${node.y - node.height / 2})`,
+          );
+
+          const rect = document.createElementNS(svgNS, "rect");
+          rect.setAttribute("width", String(node.width));
+          rect.setAttribute("height", String(node.height));
+
+          const text = document.createElementNS(svgNS, "text");
+          text.setAttribute("x", String(node.width / 2));
+          text.setAttribute("y", String(node.height / 2 + 4));
+          text.setAttribute("text-anchor", "middle");
+          text.textContent = node.label;
+
+          group.appendChild(rect);
+          group.appendChild(text);
+
+          group.addEventListener("click", () => {
+            svg
+              .querySelectorAll(".svg-tree-node.selected")
+              .forEach((item) => item.classList.remove("selected"));
+            group.classList.add("selected");
+            const tip = document.getElementById("nodeTip");
+            if (tip) {
+              tip.textContent = `Selected node: ${node.label}`;
+            }
+          });
+
+          svg.appendChild(group);
+        });
+
+        return { svg, rootX, width, height };
+      }
+
+      function renderSyntax() {
+        const tree =
+          analysisData && analysisData.syntax ? analysisData.syntax.tree : null;
+        if (!tree) {
+          outputBody.innerHTML =
+            '<div class="placeholder">No parse tree available.</div>';
+          return;
+        }
+
+        outputBody.innerHTML = `
+        <div class="tree-header">
+          <div class="tree-tip" id="nodeTip">Full parse tree. Drag to pan, use + / - to zoom, and click nodes to inspect.</div>
+          <div class="tree-actions">
+            <button type="button" class="tree-action-btn" id="zoomOutBtn">-</button>
+            <span class="tree-zoom-label" id="zoomLabel">100%</span>
+            <button type="button" class="tree-action-btn" id="zoomInBtn">+</button>
+            <input type="range" min="55" max="180" value="100" step="1" class="tree-zoom-slider" id="zoomSlider" />
+            <button type="button" class="tree-action-btn" id="zoomResetBtn">Reset</button>
+          </div>
+        </div>
+        <div class="tree-stage">
+          <div class="tree-main-row">
+            <div class="tree-scroll tree-canvas-wrap" id="treeCanvasWrap"></div>
+            <div class="tree-vslider-wrap">
+              <input type="range" min="0" max="0" value="0" step="1" class="tree-slider tree-slider-vertical" id="treeVSlider" />
+            </div>
+          </div>
+          <div class="tree-hslider-wrap">
+            <input type="range" min="0" max="0" value="0" step="1" class="tree-slider" id="treeHSlider" />
+          </div>
+        </div>
+            `;
+
+        const wrapper = document.getElementById("treeCanvasWrap");
+        const zoomLabel = document.getElementById("zoomLabel");
+        const zoomOutBtn = document.getElementById("zoomOutBtn");
+        const zoomInBtn = document.getElementById("zoomInBtn");
+        const zoomResetBtn = document.getElementById("zoomResetBtn");
+        const zoomSlider = document.getElementById("zoomSlider");
+        const hSlider = document.getElementById("treeHSlider");
+        const vSlider = document.getElementById("treeVSlider");
+
+        const treeGraphic = renderSvgParseTree(tree);
+        const svg = treeGraphic.svg;
+        const baseWidth = treeGraphic.width;
+        const baseHeight = treeGraphic.height;
+        const rootX = treeGraphic.rootX;
+
+        wrapper.appendChild(svg);
+
+        let zoom = 1;
+        const minZoom = 0.55;
+        const maxZoom = 1.8;
+
+        function syncSlidersFromScroll() {
+          if (!hSlider || !vSlider) {
+            return;
+          }
+
+          const maxHorizontal = Math.max(
+            0,
+            wrapper.scrollWidth - wrapper.clientWidth,
+          );
+          const maxVertical = Math.max(
+            0,
+            wrapper.scrollHeight - wrapper.clientHeight,
+          );
+
+          hSlider.max = String(maxHorizontal);
+          hSlider.value = String(Math.min(maxHorizontal, wrapper.scrollLeft));
+          hSlider.disabled = maxHorizontal === 0;
+
+          vSlider.max = String(maxVertical);
+          vSlider.value = String(Math.min(maxVertical, wrapper.scrollTop));
+          vSlider.disabled = maxVertical === 0;
+        }
+
+        function applyZoom(nextZoom, mode = "preserve") {
+          const previousZoom = zoom;
+          const clamped = Math.min(maxZoom, Math.max(minZoom, nextZoom));
+          if (clamped === previousZoom) {
+            return;
+          }
+          zoom = clamped;
+          svg.setAttribute("width", String(baseWidth * zoom));
+          svg.setAttribute("height", String(baseHeight * zoom));
+          if (zoomLabel) {
+            zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
+          }
+          if (zoomSlider) {
+            zoomSlider.value = String(Math.round(zoom * 100));
+          }
+
+          if (mode === "root") {
+            wrapper.scrollLeft = Math.max(
+              0,
+              rootX * zoom - wrapper.clientWidth / 2,
+            );
+            wrapper.scrollTop = 0;
+          } else {
+            const scaleRatio = zoom / previousZoom;
+            wrapper.scrollLeft = Math.max(0, wrapper.scrollLeft * scaleRatio);
+            wrapper.scrollTop = Math.max(0, wrapper.scrollTop * scaleRatio);
+          }
+
+          syncSlidersFromScroll();
+        }
+
+        requestAnimationFrame(() => {
+          wrapper.scrollLeft = Math.max(0, rootX - wrapper.clientWidth / 2);
+          wrapper.scrollTop = 0;
+          syncSlidersFromScroll();
+        });
+
+        if (zoomOutBtn) {
+          zoomOutBtn.addEventListener("click", () =>
+            applyZoom(zoom - 0.12, "preserve"),
+          );
+        }
+        if (zoomInBtn) {
+          zoomInBtn.addEventListener("click", () =>
+            applyZoom(zoom + 0.12, "preserve"),
+          );
+        }
+        if (zoomSlider) {
+          zoomSlider.addEventListener("input", () => {
+            const next = Number(zoomSlider.value) / 100;
+            applyZoom(next, "preserve");
+          });
+        }
+        if (zoomResetBtn) {
+          zoomResetBtn.addEventListener("click", () => {
+            applyZoom(1, "root");
+          });
+        }
+
+        if (hSlider) {
+          hSlider.addEventListener("input", () => {
+            wrapper.scrollLeft = Number(hSlider.value);
+          });
+        }
+
+        if (vSlider) {
+          vSlider.addEventListener("input", () => {
+            wrapper.scrollTop = Number(vSlider.value);
+          });
+        }
+
+        wrapper.addEventListener("scroll", () => {
+          syncSlidersFromScroll();
+        });
+
+        let dragging = false;
+        let startX = 0;
+        let startY = 0;
+        let startScrollLeft = 0;
+        let startScrollTop = 0;
+
+        wrapper.addEventListener("mousedown", (event) => {
+          if (event.button !== 0) {
+            return;
+          }
+          dragging = true;
+          wrapper.classList.add("dragging");
+          startX = event.clientX;
+          startY = event.clientY;
+          startScrollLeft = wrapper.scrollLeft;
+          startScrollTop = wrapper.scrollTop;
+          event.preventDefault();
+        });
+
+        window.addEventListener("mouseup", () => {
+          dragging = false;
+          wrapper.classList.remove("dragging");
+        });
+
+        window.addEventListener("mousemove", (event) => {
+          if (!dragging) {
+            return;
+          }
+          const dx = event.clientX - startX;
+          const dy = event.clientY - startY;
+          wrapper.scrollLeft = startScrollLeft - dx;
+          wrapper.scrollTop = startScrollTop - dy;
+          syncSlidersFromScroll();
+        });
+      }
+
+      function renderSemantic() {
+        const symbols = (analysisData && analysisData.symbol_table) || [];
+        if (!symbols.length) {
+          outputBody.innerHTML =
+            '<div class="placeholder">No symbols found. Add declarations (e.g., int x;) to build a symbol table.</div>';
+          return;
+        }
+
+        const rows = symbols
+          .map((symbol, index) => {
+            const delay = index * 55;
+            const usedLines = Array.isArray(symbol.used_lines)
+              ? symbol.used_lines.join(", ") || "-"
+              : "-";
+            const initialized = String(symbol.initialized || "No");
+            const initClass =
+              initialized.toLowerCase() === "yes" ? "init-yes" : "init-no";
+            return `
+              <tr class="symbol-row" style="animation-delay:${delay}ms">
+                <td>${index + 1}</td>
+                <td>${symbol.identifier}</td>
+                <td><span class="symbol-pill">${symbol.type}</span></td>
+                <td>${symbol.scope}</td>
+                <td>${symbol.declared_line}</td>
+                <td><span class="symbol-pill ${initClass}">${initialized}</span></td>
+                <td>${usedLines}</td>
+              </tr>
+                    `;
+          })
+          .join("");
+
+        outputBody.innerHTML = `
+                <div class="semantic-summary">Symbol Table (${symbols.length} symbols)</div>
+                <div class="symbol-table-wrap">
+                  <table class="symbol-table">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Identifier</th>
+                        <th>Type</th>
+                        <th>Scope</th>
+                        <th>Declared Line</th>
+                        <th>Initialized</th>
+                        <th>Used Lines</th>
+                      </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                  </table>
+                </div>
+            `;
+      }
+
+      function renderError(errorText) {
+        outputBody.innerHTML = `
+                <div class="error-banner"><strong>Analysis failed:</strong> ${errorText}</div>
+                <div class="placeholder">Fix the source code and run Analyze again.</div>
+            `;
+      }
+
+      function renderOutput() {
+        if (isLoading) {
+          outputBody.innerHTML = `
+                    <div class="loading-wrap">
+                        <div class="spinner"></div>
+                        <div>Running lexical, syntax, and semantic stages...</div>
+                    </div>
+                `;
+          return;
+        }
+
+        if (!analysisData) {
+          outputBody.innerHTML =
+            '<div class="placeholder">Click Analyze to run all compiler frontend stages.</div>';
+          return;
+        }
+
+        if (analysisData.error) {
+          renderError(analysisData.error);
+          return;
+        }
+
+        if (currentStep === 1) {
+          renderLexical();
+          return;
+        }
+        if (currentStep === 2) {
+          renderSyntax();
+          return;
+        }
+        renderSemantic();
+      }
+
+      async function runAnalysis() {
+        currentStep = 1;
+        isLoading = true;
+        analysisReady = false;
+        updateControls();
+        buildStepTabs();
+        renderOutput();
+
+        try {
+          const response = await fetch("/analyze", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ code: codeInput.value }),
+          });
+
+          const data = await response.json();
+          analysisData = data;
+
+          if (data.error) {
+            showToast(data.error);
+            analysisReady = false;
+          } else {
+            analysisReady = true;
+          }
+        } catch (error) {
+          analysisData = {
+            lexical: [],
+            syntax: { tree: null },
+            semantic: [],
+            error:
+              "Unable to reach backend. Make sure Flask server is running.",
+          };
+          showToast(analysisData.error);
+          analysisReady = false;
+        } finally {
+          isLoading = false;
+          buildStepTabs();
+          updateControls();
+          renderOutput();
+        }
+      }
+
+      codeInput.value = DEFAULT_CODE;
+      syncEditor();
+      buildStepTabs();
+      updateControls();
+      renderOutput();
+
+      codeInput.addEventListener("input", syncEditor);
+      codeInput.addEventListener("scroll", syncScroll);
+      analyzeBtn.addEventListener("click", runAnalysis);
+      prevBtn.addEventListener("click", () => {
+        if (!analysisReady || currentStep <= 1) {
+          return;
+        }
+        currentStep -= 1;
+        buildStepTabs();
+        updateControls();
+        renderOutput();
+      });
+      nextBtn.addEventListener("click", () => {
+        if (!analysisReady || currentStep >= 3) {
+          return;
+        }
+        currentStep += 1;
+        buildStepTabs();
+        updateControls();
+        renderOutput();
+      });
+    </script>
+  </body>
+</html>
